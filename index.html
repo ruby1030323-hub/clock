@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>獵人工具箱 Hunter Toolkit</title>
+    <style>
+        /* ================= 1. 變數定義 (CSS Variables) ================= */
+        /* 使用變數統一管理顏色與陰影，方便日後一鍵切換主題 */
+        :root {
+            --dark-green: #0a1f11;      /* 深綠色背景 */
+            --abyss-black: #050a06;     /* 幾乎全黑的深淵色 */
+            --blood-red: #8b0000;       /* 帶有恐懼感的暗紅色 (用於 Hover) */
+            --hunter-green: #1b4d29;    /* 獵人標準綠色 (用於按鈕與邊框) */
+            --light-blue: #add8e6;      /* 淡藍色 (用於主標題) */
+            --card-white: #f5f5f5;      /* 卡片背景色 (稍微偏灰的白，不刺眼) */
+            --text-dark: #1a1a1a;       /* 深色文字 */
+            /* 帶有綠色光暈與深色陰影的特殊立體效果 */
+            --shadow-scary: 0 8px 20px rgba(0, 0, 0, 0.8), 0 0 15px rgba(27, 77, 41, 0.5);
+        }
+
+        /* ================= 2. 全域與重置設定 ================= */
+        * {
+            box-sizing: border-box; /* 讓 padding 和 border 包含在寬高內 */
+            margin: 0;
+            padding: 0;
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif; /* 繁體中文字型 */
+            transition: all 0.2s ease; /* 讓所有狀態改變(如hover)都有平滑過場動畫 */
+        }
+
+        body {
+            /* 製作獵人風格的深色網點/條紋漸層背景 */
+            background-color: var(--abyss-black);
+            background-image: 
+                radial-gradient(circle at center, transparent 0%, var(--abyss-black) 100%),
+                repeating-linear-gradient(45deg, var(--dark-green) 0%, var(--dark-green) 2%, var(--abyss-black) 2%, var(--abyss-black) 4%);
+            color: var(--card-white);
+            display: flex;          /* 使用 Flexbox 進行大版面排版 */
+            min-height: 100vh;      /* 確保背景填滿整個螢幕高度 */
+            overflow-x: hidden;     /* 防止水平捲軸出現 */
+            position: relative;
+        }
+
+        /* ================= 3. 背景浮水印效果 ================= */
+        .bg-watermark {
+            position: fixed;        /* 固定在畫面上，不隨捲軸移動 */
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%); /* 絕對置中技巧 */
+            width: 80vw;
+            height: 50vw;
+            max-width: 800px;
+            max-height: 500px;
+            border: 15px solid rgba(27, 77, 41, 0.1);
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 0;             /* 放在最底層 */
+            pointer-events: none;   /* 穿透點擊，避免干擾使用者操作前面的按鈕 */
+            background: rgba(255, 255, 255, 0.02);
+            box-shadow: inset 0 0 100px rgba(0,0,0,0.8); /* 內陰影增加深邃感 */
+        }
+        /* 利用偽元素產生浮水印文字 */
+        .bg-watermark::after {
+            content: "HUNTER ✖ HUNTER";
+            font-size: 8vw;
+            font-weight: 900;
+            color: rgba(27, 77, 41, 0.15); /* 半透明綠色 */
+            letter-spacing: 5px;
+            text-align: center;
+        }
+
+        /* ================= 4. 版面佈局與側邊欄 (Sidebar) ================= */
+        .container {
+            display: flex;
+            width: 100%;
+            z-index: 1; /* 確保內容顯示在浮水印之上 */
+        }
+
+        .sidebar {
+            width: 250px;
+            background-color: rgba(10, 31, 17, 0.95);
+            border-right: 3px solid var(--hunter-green);
+            border-radius: 0 20px 20px 0;
+            padding: 20px 0;
+            display: flex;
+            flex-direction: column;
+            box-shadow: var(--shadow-scary);
+        }
+
+        .sidebar-title {
+            color: var(--light-blue);
+            text-align: center;
+            margin-bottom: 20px;
+            font-weight: bold;
+            font-size: 1.5rem;
+            text-shadow: 0 0 10px rgba(173, 216, 230, 0.5); /* 文字發光效果 */
+        }
+
+        .sidebar ul {
+            list-style: none; /* 移除清單的預設圓點 */
+        }
+
+        /* 側邊欄按鈕樣式 */
+        .sidebar li button {
+            width: 100%;
+            background: transparent;
+            border: none;
+            color: var(--card-white);
+            padding: 15px 20px;
+            text-align: left;
+            font-size: 1.1rem;
+            cursor: pointer;
+            border-left: 5px solid transparent; /* 預留左側邊框位置，避免 hover 時畫面跳動 */
+        }
+
+        .sidebar li button:hover {
+            background-color: rgba(139, 0, 0, 0.3);
+            border-left: 5px solid var(--blood-red);
+            padding-left: 25px; /* Hover 時文字稍微右移的動態效果 */
+        }
+
+        .sidebar li button.active {
+            background-color: var(--hunter-green);
+            border-left: 5px solid var(--light-blue);
+            font-weight: bold;
+        }
+
+        /* ================= 5. 主內容區與白色卡片 ================= */
+        .main-content {
+            flex: 1; /* 佔滿側邊欄以外的所有空間 */
+            padding: 40px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        .tool-section {
+            display: none; /* 預設將所有工具隱藏，透過 JS 控制顯示 */
+            width: 100%;
+            max-width: 700px;
+            animation: fadeIn 0.4s ease; /* 切換工具時的淡入動畫 */
+        }
+
+        .tool-section.active {
+            display: block; /* 加上 active class 時才會顯示 */
+        }
+
+        /* 定義淡入動畫的關鍵影格 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card {
+            background-color: var(--card-white);
+            color: var(--text-dark);
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: var(--shadow-scary);
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 卡片頂部的紅綠漸層裝飾線 */
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 5px;
+            background: linear-gradient(90deg, var(--hunter-green), var(--blood-red), var(--hunter-green));
+        }
+
+        h2.tool-title {
+            color: var(--light-blue);
+            font-size: 2.2rem;
+            margin-bottom: 25px;
+            background-color: var(--text-dark);
+            display: inline-block;
+            padding: 5px 20px;
+            border-radius: 8px;
+        }
+
+        /* ================= 6. 共用 UI 元件 (按鈕與輸入框) ================= */
+        .btn {
+            background-color: var(--hunter-green);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            font-size: 1rem;
+            cursor: pointer;
+            margin: 5px;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        .btn:hover {
+            background-color: var(--blood-red);
+            box-shadow: 0 6px 12px rgba(139, 0, 0, 0.5);
+        }
+
+        .btn:active {
+            transform: scale(0.95); /* 按下時微縮放的效果 */
+        }
+
+        /* 番茄鐘目前選中模式的按鈕樣式 */
+        .btn.active-mode {
+            background-color: var(--abyss-black);
+            border: 2px solid var(--blood-red);
+            color: var(--blood-red);
+        }
+
+        input[type="number"], select {
+            padding: 10px;
+            border: 2px solid var(--hunter-green);
+            border-radius: 5px;
+            font-size: 1rem;
+            outline: none;
+        }
+
+        /* ================= 7. 各工具專屬樣式 ================= */
+        /* 數字顯示面板 (番茄鐘、報時、碼錶) */
+        .display-screen {
+            font-size: 4.5rem;
+            font-weight: 900;
+            margin: 20px 0;
+            color: var(--abyss-black);
+            font-family: 'Courier New', Courier, monospace; /* 等寬字體，讓數字跳動時寬度固定 */
+            text-shadow: 2px 2px 0px rgba(27, 77, 41, 0.2);
+        }
+
+        /* 計數器專用 - 立體大按鈕 */
+        .cute-btn {
+            background-color: var(--hunter-green);
+            color: white;
+            border: none;
+            padding: 20px 40px;
+            border-radius: 50px;
+            font-size: 2rem;
+            cursor: pointer;
+            margin: 10px;
+            font-weight: 900;
+            box-shadow: 0 8px 0 var(--dark-green); /* 利用下方實體陰影營造 3D 厚度 */
+        }
+        .cute-btn:hover {
+            background-color: var(--blood-red);
+            box-shadow: 0 8px 0 #5a0000;
+        }
+        .cute-btn:active {
+            transform: translateY(8px); /* 按下時往下壓 */
+            box-shadow: 0 0 0 transparent; /* 陰影消失，營造按鈕被按到底的錯覺 */
+        }
+
+        /* 世界時鐘 - CSS Grid 排版 */
+        .clock-controls { margin-bottom: 20px; }
+        .clock-grid {
+            display: grid;
+            /* 自動適應寬度，最小寬度200px，剩餘空間均分 */
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+        .clock-card {
+            background: #fff;
+            border: 2px solid var(--hunter-green);
+            border-radius: 10px;
+            padding: 15px;
+            position: relative;
+        }
+        .clock-card h3 { color: var(--blood-red); font-size: 1.2rem; }
+        .clock-card .time { font-size: 1.5rem; font-weight: bold; }
+        .clock-card .date { font-size: 0.9rem; color: #666; margin-bottom: 10px; }
+        
+        /* 時鐘卡片右上角的移除按鈕 */
+        .remove-clock {
+            position: absolute; top: 5px; right: 5px;
+            background: transparent; color: #999; border: none;
+            font-size: 1.2rem; cursor: pointer;
+        }
+        .remove-clock:hover { color: var(--blood-red); transform: scale(1.2); }
+
+        /* ================= 8. RWD 響應式設計 (手機版) ================= */
+        /* 當螢幕寬度小於 768px 時套用以下樣式 */
+        @media (max-width: 768px) {
+            .container { flex-direction: column; } /* 改為上下排列 */
+            .sidebar {
+                width: 100%; /* 寬度佔滿 */
+                border-right: none;
+                border-bottom: 3px solid var(--hunter-green);
+                border-radius: 0 0 20px 20px;
+            }
+            .sidebar ul {
+                display: flex; /* 選單改為橫向排列 */
+                overflow-x: auto; /* 允許水平滑動 */
+            }
+            .sidebar li { flex: 0 0 auto; } /* 防止清單項目被擠壓 */
+            .sidebar li button {
+                padding: 10px 15px;
+                border-left: none;
+                border-bottom: 3px solid transparent; /* 底線提示取代左線提示 */
+            }
+            .sidebar li button:hover {
+                border-left: none;
+                border-bottom: 3px solid var(--blood-red);
+                padding-left: 15px;
+            }
+            .sidebar li button.active {
+                border-left: none;
+                border-bottom: 3px solid var(--light-blue);
+            }
+            .main-content { padding: 20px 10px; }
+            .display-screen { font-size: 3rem; } /* 手機上縮小數字字體 */
+        }
+    </style>
+</head>
+<body>
+
+    <div class="bg-watermark"></div>
+
+    <div class="container">
+        <aside class="sidebar">
+            <div class="sidebar-title">HUNTER TOOLKIT</div>
+            <ul id="nav-menu">
+                <li><button data-target="home" class="active">首頁</button></li>
+                <li><button data-target="pomodoro">番茄鐘</button></li>
+                <li><button data-target="announcer">語音報時</button></li>
+                <li><button data-target="stopwatch">碼錶</button></li>
+                <li><button data-target="counter">計數器</button></li>
+                <li><button data-target="worldclock">世界時鐘</button></li>
+            </ul>
+        </aside>
+
+        <main class="main-content">
+            
+            <section id="home" class="tool-section active">
+                <div class="card">
+                    <h2 class="tool-title">歡迎來到獵人工具箱</h2>
+                    <p style="font-size: 1.2rem; line-height: 1.8; margin-top: 20px;">
+                        這是一個充滿未知與挑戰的領域。<br>
+                        請從旁邊的選單選擇你需要的工具。<br>
+                        <strong style="color: var(--blood-red);">「準備好面對試煉了嗎？」</strong>
+                    </p>
+                </div>
+            </section>
+
+            <section id="pomodoro" class="tool-section">
+                <div class="card">
+                    <h2 class="tool-title">番茄鐘</h2>
+                    <div>
+                        <button class="btn active-mode" id="btn-pomo-25">25分鐘</button>
+                        <button class="btn" id="btn-pomo-5">短休息(5分)</button>
+                        <button class="btn" id="btn-pomo-10">長休息(10分)</button>
+                    </div>
+                    <div style="margin-top: 15px;">
+                        <input type="number" id="pomo-custom-input" placeholder="自訂分鐘數" min="1" max="120" style="width: 120px;">
+                        <button class="btn" id="btn-pomo-custom">設定</button>
+                    </div>
+                    <div class="display-screen" id="pomo-display">25:00</div>
+                    <div>
+                        <button class="btn" id="pomo-start-pause">開始</button>
+                        <button class="btn" id="pomo-reset">重置</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="announcer" class="tool-section">
+                <div class="card">
+                    <h2 class="tool-title">語音報時</h2>
+                    <div class="display-screen" id="announcer-display">00:00:00</div>
+                    <p style="margin-bottom: 20px; color: #666;">現在的當地時間</p>
+                    <button class="btn" id="btn-speak-time" style="font-size: 1.2rem; padding: 15px 30px;">🔊 播放語音報時</button>
+                </div>
+            </section>
+
+            <section id="stopwatch" class="tool-section">
+                <div class="card">
+                    <h2 class="tool-title">精準碼錶</h2>
+                    <div class="display-screen" id="sw-display">00:00.00</div>
+                    <div>
+                        <button class="btn" id="sw-start-pause">開始</button>
+                        <button class="btn" id="sw-reset">重置</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="counter" class="tool-section">
+                <div class="card">
+                    <h2 class="tool-title">念能力計數器</h2>
+                    <div class="display-screen" id="counter-display" style="font-size: 6rem;">0</div>
+                    <div>
+                        <button class="cute-btn" id="cnt-minus">-1</button>
+                        <button class="cute-btn" id="cnt-plus" style="background-color: var(--blood-red); box-shadow: 0 8px 0 #5a0000;">+1</button>
+                    </div>
+                    <button class="btn" id="cnt-reset" style="margin-top: 20px;">歸零</button>
+                </div>
+            </section>
+
+            <section id="worldclock" class="tool-section">
+                <div class="card" style="max-width: 800px;">
+                    <h2 class="tool-title">世界時鐘</h2>
+                    <div class="clock-controls">
+                        <select id="wc-select"></select>
+                        <button class="btn" id="wc-add">新增城市</button>
+                    </div>
+                    <div class="clock-grid" id="wc-grid"></div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        // ----------------------------------------------------------------
+        // 1. 導覽列切換邏輯 (SPA - 單頁應用程式體驗)
+        // ----------------------------------------------------------------
+        const navButtons = document.querySelectorAll('#nav-menu button'); // 取得所有左側按鈕
+        const sections = document.querySelectorAll('.tool-section');      // 取得所有工具區塊
+
+        // 為每個按鈕綁定點擊事件
+        navButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                // 先清除所有按鈕與區塊的 active 狀態
+                navButtons.forEach(b => b.classList.remove('active'));
+                sections.forEach(s => s.classList.remove('active'));
+                
+                // 為當前點擊的按鈕加上 active 狀態
+                btn.classList.add('active');
+                
+                // 讀取 data-target 的值，找到對應的 section 並加上 active 讓它顯示
+                const targetId = btn.getAttribute('data-target');
+                document.getElementById(targetId).classList.add('active');
+            });
+        });
+
+        // ----------------------------------------------------------------
+        // 2. 番茄鐘邏輯
+        // ----------------------------------------------------------------
+        let pomoInterval;               // 儲存 setInterval 的 ID，以便停止計時
+        let pomoTotalSeconds = 25 * 60; // 總秒數 (預設 25 分鐘)
+        let pomoRemaining = pomoTotalSeconds; // 剩餘秒數
+        let pomoIsRunning = false;      // 記錄目前是否正在倒數中
+        
+        const pomoDisplay = document.getElementById('pomo-display');
+        const btnPomoStartPause = document.getElementById('pomo-start-pause');
+        const modeButtons = [
+            document.getElementById('btn-pomo-25'),
+            document.getElementById('btn-pomo-5'),
+            document.getElementById('btn-pomo-10')
+        ];
+
+        // 將秒數轉換為 MM:SS 格式的輔助函數
+        function formatTime(totalSeconds) {
+            // padStart(2, '0') 確保數字永遠有兩位數，例如 5 變成 '05'
+            const m = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
+            const s = (totalSeconds % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        // 更新畫面上的時間顯示
+        function updatePomoDisplay() {
+            pomoDisplay.textContent = formatTime(pomoRemaining);
+        }
+
+        // 設定番茄鐘模式 (傳入分鐘數與被點擊的按鈕元素)
+        function setPomoMode(minutes, activeBtn) {
+            clearInterval(pomoInterval); // 先停止目前的倒數
+            pomoIsRunning = false;
+            btnPomoStartPause.textContent = "開始";
+            pomoTotalSeconds = minutes * 60;
+            pomoRemaining = pomoTotalSeconds;
+            updatePomoDisplay();
+
+            // 若有傳入按鈕，則處理按鈕的 UI 樣式切換
+            if (activeBtn) {
+                modeButtons.forEach(b => b.classList.remove('active-mode'));
+                activeBtn.classList.add('active-mode');
+            }
+        }
+
+        // 綁定預設模式的點擊事件
+        modeButtons[0].addEventListener('click', () => setPomoMode(25, modeButtons[0]));
+        modeButtons[1].addEventListener('click', () => setPomoMode(5, modeButtons[1]));
+        modeButtons[2].addEventListener('click', () => setPomoMode(10, modeButtons[2]));
+
+        // 自訂分鐘數邏輯
+        document.getElementById('btn-pomo-custom').addEventListener('click', () => {
+            const mins = parseInt(document.getElementById('pomo-custom-input').value);
+            // 檢查輸入是否為合法數字且大於 0
+            if (!isNaN(mins) && mins > 0) {
+                setPomoMode(mins, null);
+                // 取消所有預設按鈕的選取狀態
+                modeButtons.forEach(b => b.classList.remove('active-mode'));
+            }
+        });
+
+        // 開始 / 暫停 / 繼續 按鈕邏輯
+        btnPomoStartPause.addEventListener('click', () => {
+            if (pomoIsRunning) {
+                // 若正在執行，則暫停
+                clearInterval(pomoInterval);
+                pomoIsRunning = false;
+                btnPomoStartPause.textContent = "繼續";
+            } else {
+                // 若未執行，則開始倒數
+                pomoIsRunning = true;
+                btnPomoStartPause.textContent = "暫停";
+                pomoInterval = setInterval(() => {
+                    pomoRemaining--;
+                    updatePomoDisplay();
+                    
+                    // 倒數結束時的處理
+                    if (pomoRemaining <= 0) {
+                        clearInterval(pomoInterval);
+                        pomoIsRunning = false;
+                        btnPomoStartPause.textContent = "開始";
+                        alert("⚠️ 試煉時間結束！"); // 跳出提示
+                        pomoRemaining = pomoTotalSeconds; // 自動重置為該模式的總時間
+                        updatePomoDisplay();
+                    }
+                }, 1000); // 每 1000 毫秒 (1秒) 執行一次
+            }
+        });
+
+        // 重置按鈕邏輯
+        document.getElementById('pomo-reset').addEventListener('click', () => {
+            clearInterval(pomoInterval);
+            pomoIsRunning = false;
+            btnPomoStartPause.textContent = "開始";
+            pomoRemaining = pomoTotalSeconds;
+            updatePomoDisplay();
+        });
+
+
+        // ----------------------------------------------------------------
+        // 3. 語音報時邏輯
+        // ----------------------------------------------------------------
+        const announcerDisplay = document.getElementById('announcer-display');
+        
+        // 更新時鐘顯示
+        function updateAnnouncer() {
+            const now = new Date();
+            const h = now.getHours().toString().padStart(2, '0');
+            const m = now.getMinutes().toString().padStart(2, '0');
+            const s = now.getSeconds().toString().padStart(2, '0');
+            announcerDisplay.textContent = `${h}:${m}:${s}`;
+        }
+        setInterval(updateAnnouncer, 1000); // 時鐘每秒更新
+        updateAnnouncer(); // 初始立刻執行一次，避免剛載入時顯示 00:00:00
+
+        // 語音播放邏輯 (使用瀏覽器內建 Web Speech API)
+        document.getElementById('btn-speak-time').addEventListener('click', () => {
+            // 檢查瀏覽器是否支援語音 API
+            if ('speechSynthesis' in window) {
+                const now = new Date();
+                const text = `現在時間，${now.getHours()}點${now.getMinutes()}分`;
+                const utterance = new SpeechSynthesisUtterance(text); // 建立語音任務
+                utterance.lang = 'zh-TW'; // 設定語言為繁體中文
+                utterance.rate = 1.0;     // 語速 (正常)
+                window.speechSynthesis.speak(utterance); // 執行發音
+            } else {
+                alert("你的瀏覽器不支援語音功能。");
+            }
+        });
+
+
+        // ----------------------------------------------------------------
+        // 4. 精準碼錶邏輯
+        // ----------------------------------------------------------------
+        const swDisplay = document.getElementById('sw-display');
+        const btnSwStartPause = document.getElementById('sw-start-pause');
+        let swStartTime = 0;   // 記錄按下開始當下的系統時間
+        let swElapsedTime = 0; // 記錄已經經過的毫秒數
+        let swIsRunning = false;
+
+        // 更新碼錶畫面
+        function updateStopwatchDisplay() {
+            const totalMs = swElapsedTime;
+            const m = Math.floor(totalMs / 60000).toString().padStart(2, '0'); // 分
+            const s = Math.floor((totalMs % 60000) / 1000).toString().padStart(2, '0'); // 秒
+            const c = Math.floor((totalMs % 1000) / 10).toString().padStart(2, '0'); // 百分之一秒 (0.01秒)
+            swDisplay.textContent = `${m}:${s}.${c}`;
+        }
+
+        // 使用 requestAnimationFrame 來做高頻率畫面更新，比 setInterval 更平滑精準
+        function swLoop() {
+            if (swIsRunning) {
+                // 當前時間 - 開始時間 = 經過時間
+                swElapsedTime = Date.now() - swStartTime;
+                updateStopwatchDisplay();
+                requestAnimationFrame(swLoop); // 告訴瀏覽器在下一次重繪畫面時再呼叫自己
+            }
+        }
+
+        btnSwStartPause.addEventListener('click', () => {
+            if (swIsRunning) {
+                swIsRunning = false;
+                btnSwStartPause.textContent = "繼續";
+            } else {
+                swIsRunning = true;
+                // 若之前有暫停，需要扣除已經經過的時間，以此做為新的計算起點
+                swStartTime = Date.now() - swElapsedTime;
+                btnSwStartPause.textContent = "暫停";
+                requestAnimationFrame(swLoop); // 啟動迴圈
+            }
+        });
+
+        document.getElementById('sw-reset').addEventListener('click', () => {
+            swIsRunning = false;
+            btnSwStartPause.textContent = "開始";
+            swElapsedTime = 0;
+            updateStopwatchDisplay();
+        });
+
+
+        // ----------------------------------------------------------------
+        // 5. 念能力計數器邏輯
+        // ----------------------------------------------------------------
+        const counterDisplay = document.getElementById('counter-display');
+        let count = 0; // 計數器變數
+
+        // 簡單的加減與歸零，並即時更新到畫面上
+        document.getElementById('cnt-plus').addEventListener('click', () => {
+            count++;
+            counterDisplay.textContent = count;
+        });
+        document.getElementById('cnt-minus').addEventListener('click', () => {
+            count--;
+            counterDisplay.textContent = count;
+        });
+        document.getElementById('cnt-reset').addEventListener('click', () => {
+            count = 0;
+            counterDisplay.textContent = count;
+        });
+
+
+        // ----------------------------------------------------------------
+        // 6. 世界時鐘邏輯
+        // ----------------------------------------------------------------
+        // 定義可供選擇的城市與對應的標準時區代碼 (IANA Time Zone Database)
+        const timezones = {
+            '台灣': 'Asia/Taipei', '東京': 'Asia/Tokyo', '首爾': 'Asia/Seoul',
+            '曼谷': 'Asia/Bangkok', '新加坡': 'Asia/Singapore', '杜拜': 'Asia/Dubai',
+            '倫敦': 'Europe/London', '巴黎': 'Europe/Paris', '柏林': 'Europe/Berlin',
+            '紐約': 'America/New_York', '洛杉磯': 'America/Los_Angeles', '多倫多': 'America/Toronto',
+            '聖保羅': 'America/Sao_Paulo', '雪梨': 'Australia/Sydney', '奧克蘭': 'Pacific/Auckland'
+        };
+        
+        // 預設顯示在面板上的城市名單
+        let activeCities = ['台灣', '東京', '倫敦', '紐約'];
+        
+        const wcSelect = document.getElementById('wc-select');
+        const wcGrid = document.getElementById('wc-grid');
+
+        // 初始化：將 timezones 物件轉換為下拉選單 (select) 的選項 (option)
+        Object.keys(timezones).forEach(city => {
+            const option = document.createElement('option');
+            option.value = city;
+            option.textContent = city;
+            wcSelect.appendChild(option);
+        });
+
+        // 負責渲染所有時鐘卡片的函數
+        function renderClocks() {
+            wcGrid.innerHTML = ''; // 先清空目前的畫面
+            const now = new Date(); // 取得目前的電腦系統時間
+            
+            // 遍歷目前在清單上的城市
+            activeCities.forEach((city, index) => {
+                const tz = timezones[city]; // 取得對應的時區代碼
+                
+                // 設定 Intl.DateTimeFormat (國際化時間格式 API) 的選項
+                const timeOptions = { timeZone: tz, hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' };
+                const dateOptions = { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' };
+                
+                // 轉換為目標時區的字串格式
+                const timeStr = new Intl.DateTimeFormat('zh-TW', timeOptions).format(now);
+                const dateStr = new Intl.DateTimeFormat('zh-TW', dateOptions).format(now);
+
+                // 動態產生卡片的 HTML 結構
+                const card = document.createElement('div');
+                card.className = 'clock-card';
+                card.innerHTML = `
+                    <button class="remove-clock" data-index="${index}">✖</button>
+                    <h3>${city}</h3>
+                    <div class="date">${dateStr}</div>
+                    <div class="time">${timeStr}</div>
+                `;
+                wcGrid.appendChild(card);
+            });
+
+            // 為剛剛生成的「刪除按鈕」綁定點擊事件
+            document.querySelectorAll('.remove-clock').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const idx = e.target.getAttribute('data-index');
+                    // 從 activeCities 陣列中移除該城市
+                    activeCities.splice(idx, 1);
+                    // 重新渲染畫面
+                    renderClocks();
+                });
+            });
+        }
+
+        // 新增城市按鈕的邏輯
+        document.getElementById('wc-add').addEventListener('click', () => {
+            const selectedCity = wcSelect.value;
+            // 檢查該城市是否已經在清單中，避免重複加入
+            if (!activeCities.includes(selectedCity)) {
+                activeCities.push(selectedCity);
+                renderClocks(); // 重新渲染畫面
+            } else {
+                alert('這個城市已經在面板上了！');
+            }
+        });
+
+        // 設定每秒執行一次時間更新
+        setInterval(() => {
+            // 效能優化：只有在「世界時鐘」這個分頁處於開啟狀態時，才執行重新渲染
+            if (document.getElementById('worldclock').classList.contains('active')) {
+                renderClocks();
+            }
+        }, 1000);
+
+        // 網頁載入時，先執行一次初始渲染
+        renderClocks();
+
+    </script>
+</body>
+</html>
